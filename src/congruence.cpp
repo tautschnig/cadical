@@ -10,7 +10,7 @@
 namespace CaDiCaL {
 
 Closure::Closure (Internal *i)
-    : internal (i), table (128, Hash (nonces))
+    : internal (i), table (Hash (nonces))
 #ifdef LOGGING
       ,
       fresh_id (internal->clause_id)
@@ -2654,10 +2654,10 @@ void Closure::update_and_gate (Gate *g, GatesTable::iterator it, int src,
       if (g->indexed) {
         assert (it != table.end ());
         LOG (g, "removing from table");
+        assert (*it == g);
         (void) table.erase (it);
       }
       LOG (g, "inserting gate into table");
-      assert (table.count (g) == 0);
       table.insert (g);
       g->indexed = true;
       garbage = false;
@@ -2899,18 +2899,9 @@ Gate *Closure::find_gate_lits (vector<int> &rhs, Gate_Type typ,
       h = *git;
     assert (!except || h != except);
   } else {
-    const auto &its = table.equal_range (dummy_search_gate);
-    for (auto it = its.first; it != its.second; ++it) {
-      LOG ((*it), "checking gate in the table");
-      if (*it == except)
-        continue;
-      if ((*it)->tag != typ)
-        continue;
-      if ((*it)->rhs != dummy_search_gate->rhs)
-        continue;
+    auto it = table.find (dummy_search_gate, except);
+    if (it != table.end ())
       h = *it;
-      break;
-    }
   }
 
   std::swap (dummy_search_gate->rhs, rhs);
@@ -4528,6 +4519,7 @@ void Closure::rewrite_and_gate (Gate *g, int dst, int src, LRAT_ID id1,
   LOG (g, "rewriting %d into %d in", src, dst);
   GatesTable::iterator git = (g->indexed ? table.find (g) : end (table));
   assert (!g->indexed || git != table.end ());
+  assert (!g->indexed || *git == g);
   int clashing = 0, falsifies = 0;
   unsigned dst_count = 0, not_dst_count = 0;
   auto q = begin (g->rhs);
@@ -4916,13 +4908,6 @@ size_t Closure::propagate_units_and_equivalences () {
         }
       }
     }
-    for (Gate *g : table) {
-      if (g->garbage)
-        continue;
-      if (g->tag == Gate_Type::And_Gate) {
-        // assert (find_and_lits(g->arity, g->rhs));
-      }
-    }
   }
 #endif
   STOP (congruencemerge);
@@ -4945,6 +4930,10 @@ std::string string_of_gate (Gate_Type t) {
 void Closure::reset_closure () {
   scheduled.clear ();
   for (Gate *g : table) {
+    if (!g)
+      continue;
+    if (g == table.removed.second)
+      continue;
     assert (g->indexed);
     LOG (g, "deleting");
     if (!g->garbage)

@@ -6,6 +6,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <queue>
 #include <string>
 #include <sys/types.h>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "clause.hpp"
+#include "hash.hpp"
 #include "inttypes.hpp"
 #include "util.hpp"
 #include "watch.hpp"
@@ -325,7 +327,7 @@ struct Closure {
   std::vector<std::pair<size_t, size_t>> offsetsize;
   bool full_watching = false;
   std::array<uint64_t, 16> nonces;
-  typedef unordered_set<Gate *, Hash, GateEqualTo> GatesTable;
+  typedef hash<Gate *, Hash, GateEqualTo, std::equal_to<Gate *>> GatesTable;
 
   vector<bool> scheduled;
   vector<signed char> marks;
